@@ -30,9 +30,7 @@
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QDir>
-#include <QFile>
-#include <signal.h>
-#include <unistd.h>
+#include <QLockFile>
 
 #if defined(Q_OS_MAC)
 #include <Carbon/Carbon.h>
@@ -93,32 +91,20 @@ int main(int argc, char* argv[])
 
     QInputLeapApplication app(argc, argv);
 
-    QString lockFilePath = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
-                          "/InputLeap/.inputleap.lock";
-    QDir lockDir(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/InputLeap");
+    QString lockDirPath = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/InputLeap";
+    QDir lockDir(lockDirPath);
     if (!lockDir.exists()) {
         lockDir.mkpath(".");
     }
 
-    QFile lockFile(lockFilePath);
-    if (lockFile.exists()) {
-        if (lockFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QString pidStr = lockFile.readAll().trimmed();
-            lockFile.close();
-            bool pidOk = false;
-            int existingPid = pidStr.toInt(&pidOk);
-            if (pidOk && existingPid > 0) {
-                if (kill(existingPid, 0) == 0) {
-                    fprintf(stderr, "Another instance of InputLeap is already running\n");
-                    return 1;
-                }
-            }
-        }
-    }
-
-    if (lockFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-        lockFile.write(QString::number(QCoreApplication::applicationPid()).toUtf8());
-        lockFile.close();
+    // QLockFile is cross-platform and stores the PID, hostname and application
+    // name, so it can detect and clear stale locks left behind by a crash or
+    // reboot (where the old PID may have been reused by another process). It
+    // also releases the lock automatically when destroyed on exit.
+    QLockFile lockFile(lockDirPath + "/.inputleap.lock");
+    if (!lockFile.tryLock()) {
+        fprintf(stderr, "Another instance of InputLeap is already running\n");
+        return 1;
     }
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
