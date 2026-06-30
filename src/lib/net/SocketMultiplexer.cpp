@@ -18,6 +18,7 @@
 
 #include "net/SocketMultiplexer.h"
 
+#include "net/ISocket.h"
 #include "net/ISocketMultiplexerJob.h"
 #include "mt/Thread.h"
 #include "arch/Arch.h"
@@ -176,11 +177,23 @@ void SocketMultiplexer::service_thread()
             deleteCursor(cursor);
         }
 
+        // Some sockets (e.g. TLS) can hold readable data that poll() on the
+        // underlying fd cannot observe. When any such socket is present we must
+        // not block indefinitely; instead wake periodically and attempt a read.
+        bool poll_may_miss_data = false;
+        for (const auto& entry : m_socketJobMap) {
+            if (entry.first->pollMayMissData()) {
+                poll_may_miss_data = true;
+                break;
+            }
+        }
+        const int poll_timeout = poll_may_miss_data ? 50 : -1;
+
         int poll_status;
         try {
             // check for status
             if (!pfds.empty()) {
-                poll_status = ARCH->pollSocket(&pfds[0], static_cast<int>(pfds.size()), -1);
+                poll_status = ARCH->pollSocket(&pfds[0], static_cast<int>(pfds.size()), poll_timeout);
             }
             else {
                 poll_status = 0;
@@ -225,6 +238,28 @@ void SocketMultiplexer::service_thread()
                 jobCursor = nextCursor(cursor);
             }
             deleteCursor(cursor);
+        }
+
+        // Drain sockets whose buffered data poll() cannot see (e.g. TLS). poll()
+        // above may not have reported them readable even though a read would
+        // return data, so attempt a read on each unconditionally.
+        if (poll_may_miss_data) {
+            for (SocketJobMap::iterator mi = m_socketJobMap.begin();
+                                mi != m_socketJobMap.end(); ++mi) {
+                if (!mi->first->pollMayMissData() || *(mi->second) == nullptr) {
+                    continue;
+                }
+                MultiplexerJobStatus status = (*(mi->second))->run(true, false, false);
+                if (!status.continue_servicing) {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    mi->second->reset();
+                    m_update = true;
+                } else if (status.new_job) {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    *(mi->second) = std::move(status.new_job);
+                    m_update = true;
+                }
+            }
         }
 
         // delete any removed socket jobs

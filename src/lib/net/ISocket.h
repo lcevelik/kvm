@@ -58,6 +58,15 @@ public:
     */
     virtual const EventTarget* get_event_target() const = 0;
 
+    //! Whether poll() can miss readable data on this socket
+    /*!
+    Returns true if the socket may hold readable data that a poll()/select() on
+    the underlying file descriptor cannot detect (e.g. data buffered inside the
+    TLS layer). The multiplexer uses this to periodically attempt a read instead
+    of blocking indefinitely.
+    */
+    virtual bool pollMayMissData() const { return false; }
+
     //@}
 };
 

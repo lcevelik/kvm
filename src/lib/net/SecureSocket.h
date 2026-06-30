@@ -42,6 +42,9 @@ public:
 
     // ISocket overrides
     void close() override;
+    // A connected TLS socket may hold decrypted data inside OpenSSL that poll()
+    // on the fd cannot see, so the multiplexer must poll it for reads.
+    bool pollMayMissData() const override { return m_secureReady; }
 
     // IDataSocket overrides
     virtual void connect(const NetworkAddress&) override;

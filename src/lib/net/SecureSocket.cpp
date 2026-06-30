@@ -733,6 +733,14 @@ MultiplexerJobStatus SecureSocket::serviceConnect(ISocketMultiplexerJob* job,
     // If status > 0, success
     if (status > 0) {
         sendEvent(EventType::DATA_SOCKET_SECURE_CONNECTED);
+        // While completing the TLS handshake OpenSSL may have already read the
+        // peer's first application bytes (e.g. the server's greeting) off the
+        // socket into its own buffers. poll() on the underlying fd cannot see
+        // that data, so the connection would stall until later traffic wakes
+        // poll(). Pump a read now to deliver any such buffered bytes.
+        if (doRead() == kBreak) {
+            return {false, {}};
+        }
         return newJobOrStopServicing();
     }
 
@@ -769,6 +777,12 @@ MultiplexerJobStatus SecureSocket::serviceAccept(ISocketMultiplexerJob* job,
     // If status > 0, success
     if (status > 0) {
         sendEvent(EventType::CLIENT_LISTENER_ACCEPTED);
+        // OpenSSL may have buffered the peer's first application bytes while
+        // completing the handshake; poll() can't see data already drained from
+        // the socket into OpenSSL, so pump a read now to avoid a stall.
+        if (doRead() == kBreak) {
+            return {false, {}};
+        }
         return newJobOrStopServicing();
     }
 
