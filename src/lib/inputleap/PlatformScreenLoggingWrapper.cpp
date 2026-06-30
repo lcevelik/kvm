@@ -373,4 +373,10 @@ void PlatformScreenLoggingWrapper::handle_system_event(const Event& event)
     screen_->handle_system_event(event);
 }
 
+void PlatformScreenLoggingWrapper::waitForCarbonLoop() const
+{
+    LOG_DEBUG1("PlatformScreen::waitForCarbonLoop()");
+    screen_->waitForCarbonLoop();
+}
+
 } // namespace inputleap

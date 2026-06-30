@@ -768,9 +768,7 @@ ServerApp::mainLoop()
     Thread thread([this](){ run_events_loop(); });
 
     // wait until carbon loop is ready
-    OSXScreen* screen = dynamic_cast<OSXScreen*>(
-        server_screen_->getPlatformScreen());
-    screen->waitForCarbonLoop();
+    server_screen_->getPlatformScreen()->waitForCarbonLoop();
 
     runCocoaApp();
 #else

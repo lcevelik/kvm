@@ -98,6 +98,8 @@ public:
 
     void handle_system_event(const Event& event) override;
 
+    void waitForCarbonLoop() const override;
+
 private:
     std::unique_ptr<IPlatformScreen> screen_;
 };

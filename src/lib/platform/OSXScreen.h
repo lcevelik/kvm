@@ -100,7 +100,7 @@ public:
     virtual std::string& getDraggingFilename();
 
     const std::string& getDropTarget() const { return m_dropTarget; }
-    void waitForCarbonLoop() const;
+    void waitForCarbonLoop() const override;
 
 protected:
     // IPlatformScreen overrides

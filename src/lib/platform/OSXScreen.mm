@@ -740,12 +740,17 @@ OSXScreen::enable()
 	}
 
 	if (!m_eventTapPort) {
+		// Typically means macOS Accessibility permission has not been granted.
+		// Bail out here: passing a null port to CFMachPortCreateRunLoopSource
+		// crashes CoreFoundation.
 		LOG_ERR("failed to create quartz event tap");
+		return;
 	}
 
 	m_eventTapRLSR = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, m_eventTapPort, 0);
 	if (!m_eventTapRLSR) {
 		LOG_ERR("failed to create a CFRunLoopSourceRef for the quartz event tap");
+		return;
 	}
 
 	CFRunLoopAddSource(CFRunLoopGetCurrent(), m_eventTapRLSR, kCFRunLoopDefaultMode);

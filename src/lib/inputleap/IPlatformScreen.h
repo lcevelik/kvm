@@ -182,6 +182,15 @@ public:
     \c get_event_target().
     */
     virtual void handle_system_event(const Event& event) = 0;
+
+    //! Wait for the Carbon event loop to become ready
+    /*!
+    On macOS the main thread must wait for the Carbon/Cocoa event loop to be
+    set up before running it.  This is a no-op on other platforms.  Implemented
+    here (rather than via a downcast to the concrete screen) so it works through
+    decorators such as PlatformScreenLoggingWrapper.
+    */
+    virtual void waitForCarbonLoop() const { }
 };
 
 } // namespace inputleap
